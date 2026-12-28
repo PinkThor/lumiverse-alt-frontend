@@ -1,0 +1,100 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Native Prism paint
+   ──────────────────────────────────────────────────────────────────────────
+
+   The installed Prism extension injects its own stylesheet. When native
+   rendering owns the message body that extension is not loaded, so the paint
+   classes need rules here. The selectors are scoped under
+   `[data-prism-native='true']` so they can never fight the extension's copy if
+   both are ever present in one document: the marker is only emitted by the
+   native renderer.
+
+   The class names, attribute values and custom properties are the extension's
+   published contract (`.ldc-*`, `data-prism-*`, `--ldc-*`); only the rules are
+   reproduced. Values match the extension so stored colors look identical.
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* The paint class is emitted by both the extension and the native renderer, so
+   this rule is not scoped to the native marker: a legacy `<span style="color">`
+   is converted to `.ldc-inline-color` by the sanitizer in every mode, and it has
+   to paint there too. The values come from `--ldc-*`, which only the sanitizer
+   and the renderer can set. */
+.ldc-prism-paint,
+.ldc-inline-color {
+  color: var(--ldc-color, var(--ldc-fallback)) !important;
+}
+
+[data-prism-native='true'] .ldc-prism-paint[data-prism-paint='solid'] {
+  background-image: none !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+/* Gradient text. The extension emits the paint as `--ldc-gradient` with no
+   spaces after the commas, so the shorthand parses without a rewrite. */
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  [data-prism-native='true'] .ldc-prism-paint[data-prism-paint='gradient'] {
+    background-image: var(--ldc-gradient) !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    background-size: 100% 100% !important;
+    background-color: transparent !important;
+    background-clip: text !important;
+    -webkit-background-clip: text !important;
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+  }
+
+  [data-prism-native='true'] .ldc-prism-paint[data-prism-paint='gradient'] ::selection {
+    color: HighlightText !important;
+    -webkit-text-fill-color: HighlightText;
+    background: Highlight;
+  }
+
+  /* While a reply streams, a gradient would repaint a clipped background on
+     every token. The renderer already collapses the paint to its first stop;
+     this is the belt to that braces. */
+  [data-prism-native='true'][data-prism-streaming='true'] .ldc-prism-paint[data-prism-paint='gradient'] {
+    background-image: none !important;
+    color: var(--ldc-color, var(--ldc-fallback)) !important;
+    -webkit-text-fill-color: var(--ldc-color, var(--ldc-fallback)) !important;
+  }
+}
+
+/* Unpainted and low-confidence segments stay readable: the text keeps its
+   inherited color and gains a dotted underline, which is how Prism signals
+   "review me" without painting a guess. */
+[data-prism-native='true'] .ldc-prism-unpainted {
+  color: inherit !important;
+  background-image: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.18em;
+}
+
+[data-prism-native='true'] .ldc-prism-unpainted[data-prism-confidence-level='low'] {
+  text-decoration-color: color-mix(in srgb, currentColor 22%, transparent);
+}
+
+[data-prism-native='true'] .ldc-prism-unpainted:hover,
+[data-prism-native='true'] .ldc-prism-unpainted:focus-visible {
+  border-radius: 0.25em;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  outline: none;
+}
+
+/* Identified speaker with no color assigned yet. */
+[data-prism-native='true'] .ldc-prism-segment[data-prism-needs-color='true'] {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: color-mix(in srgb, #d6af55 60%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+/* Thoughts read as italic, matching `.ldc-dom-thought`. */
+[data-prism-native='true'] .ldc-prism-segment[data-prism-kind='thought'] .ldc-prism-paint,
+[data-prism-native='true'] .ldc-dom-thought {
+  font-style: italic;
+}

@@ -1,0 +1,50 @@
+LumiversePrismCore — provenance notice
+======================================
+
+This package is a host-independent port of the deterministic, model-free core of
+Prism, a Lumiverse Spindle extension.
+
+  Upstream:  Prism (identifier "prism"), version 1.0.5
+  Author:    kittyafterdark
+  Homepage:  https://github.com/kittyafterdark/Prism
+  Source:    upstream Prism repository (vendored port; see LICENSE)
+  License:   MIT (see LICENSE upstream)
+
+The upstream repository ships an MIT license file:
+
+  MIT License
+  Copyright (c) 2026 kittyafterdark
+
+Because upstream licensing permits derived works with attribution, this port keeps
+the original copyright notice alongside the port's own and redistributes under MIT.
+The upstream LICENSE text is reproduced verbatim in LICENSE upstream; the combined
+notice in this repository's LICENSE carries both copyright lines.
+
+What was ported
+---------------
+Algorithms, schema shapes, regular expressions, magic constants, prompt template
+strings, and the string/attribute contract of the Prism extension, taken from:
+
+  src/backend.ts  (3888 lines)  storage, registry, Cortex import, bake/locate
+  src/frontend.ts (1076 lines)  DOM segmentation, attribution, decorate contract
+  tests/*.mjs     parity fixtures used to check the port
+
+What was not ported
+-------------------
+Nothing from `dist/` (compiled bundles), `scripts/` (build tooling), or the
+Spindle host API surface. No React, no DOM, no Lumiverse runtime, no network or
+model calls. The port is behaviour-compatible, not a redistribution of the
+original bundle.
+
+Modifications
+-------------
+- DOM mutation is replaced by a pure render-plan model (structured spans,
+  classes, data attributes, CSS variables).
+- Host I/O (spindle.variables, spindle.chat, spindle.memories) is removed;
+  every function is pure or explicitly mutates only the caller's config object.
+- TypeScript strictness added (upstream files carry `// @ts-nocheck`).
+- `Math.random`/`Date.now` are never used for identity, ordering, or keys.
+
+No warranty of bug-for-bug equivalence is made for paths that depend on live host
+state (Cortex entity discovery, transcript mutation, hydration retries). Those are
+documented as adapter responsibilities in README.md.
