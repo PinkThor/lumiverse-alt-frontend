@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { useStore } from '../lib/store'
 import { appStore } from '../state/app'
-import { api_ } from '../api/app'
+import { api_, messageText } from '../api/app'
 import { selectDisplayScripts } from '../lib/displayRegex'
 import { MessageRow } from './MessageRow'
 import { GroupMemberBar } from './GroupMemberBar'
@@ -227,7 +227,11 @@ export function MessageList() {
                           '',
                       ) ?? characters[0]
                 }
-                liveContent={live ? `${streaming!.prefix ?? ''}${streaming!.content}` : undefined}
+                liveContent={
+                  live
+                    ? `${streaming!.prefix ?? ''}${streaming!.content || messageText(message)}`
+                    : undefined
+                }
                 liveReasoning={live ? streaming!.reasoning : undefined}
                 liveReasoningStartedAt={
                   live ? streaming!.reasoningStartedAt ?? streaming!.startedAt : undefined

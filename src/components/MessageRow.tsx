@@ -25,6 +25,7 @@ import {
   toast,
 } from '../state/app'
 import { harnessStore } from '../harness/store'
+import { useScribeProgress } from '../lib/scribeProgress'
 
 interface Props {
   message: Message
@@ -101,6 +102,7 @@ function MessageRowImpl({
   const text = messageText(message)
   const isUser = message.is_user
   const isLive = liveContent !== undefined
+  const scribeProgress = useScribeProgress()
   const hidden = !!(message.extra as any)?.hidden
   const anchorId = useStore(appStore, (s) => s.activeChat?.metadata?.context_history_anchor_message_id ?? null)
   const harnessActive = useStore(harnessStore, (s) => s.enabled && s.mode === 'harness')
@@ -183,7 +185,7 @@ function MessageRowImpl({
   const storedReasoningMs = activeField<number>('reasoningDuration', 'reasoningDurationBySwipe', 0)
   const tokenCount = activeField<number>('tokenCount', 'tokenCountBySwipe', 0)
   const metrics = activeField<GenerationMetrics | null>('generationMetrics', 'generationMetricsBySwipe', null)
-  const reasoningText = isLive ? liveReasoning ?? '' : storedReasoning
+  const reasoningText = isLive ? liveReasoning || storedReasoning : storedReasoning
   const [metaOpen, setMetaOpen] = useState(false)
   const showReasoning = !!reasoningText
   const liveElapsedMs = useElapsedMs(
@@ -600,7 +602,13 @@ function MessageRowImpl({
         ) : (
           <div class="msg-bubble" data-component="MessageContent">
             <span class="thinking-placeholder">
-              {liveReasoning ? '…' : livePending ? 'Starting…' : '…'}
+              {liveReasoning
+                ? '…'
+                : livePending
+                  ? 'Starting…'
+                  : scribeProgress.active && scribeProgress.label
+                    ? `${scribeProgress.label}…`
+                    : '…'}
             </span>
           </div>
         )

@@ -16,8 +16,6 @@ import {
   type SpindleMapHostStatus,
 } from '../spindle/spatialMapApi'
 import { IconMap, IconMore, IconX } from './Icons'
-import { StoryAgendaView } from './StoryAgendaView'
-import { agendaBadgeCount } from '../lib/storyAgenda'
 
 const WIDTH_KEY = 'lv.spatialMapWidth'
 const MIN_WIDTH = 400
@@ -90,7 +88,6 @@ export function SpatialMapPane() {
   const [timedOut, setTimedOut] = useState(false)
   const [statusTick, setStatusTick] = useState(0)
   const [startError, setStartError] = useState<string | null>(null)
-  const [view, setView] = useState<'map' | 'agenda'>('map')
 
   const asideRef = useRef<HTMLElement>(null)
   const extensionRef = useRef<HTMLDivElement>(null)
@@ -124,29 +121,6 @@ export function SpatialMapPane() {
   // overlay while one is open so the user can edit the brief it synthesized.
   const hideUnderlay = unbound && !attachMode && !settingsOpen && !sheetOpen
   const showOnboarding = hideUnderlay
-  const agenda = apiStatus?.agenda ?? {
-    storyClock: null,
-    storyDataClock: null,
-    items: [],
-    locations: [],
-    pullDiagnostics: null,
-    scheduleAuto: null,
-  }
-  const agendaBadge = agendaBadgeCount(agenda.items, agenda.storyClock)
-  const pendingAutoCount = agenda.scheduleAuto?.pending.length ?? 0
-  const agendaTabLabel =
-    [
-      agendaBadge > 0
-        ? `${agendaBadge} item${agendaBadge === 1 ? '' : 's'} need attention`
-        : null,
-      pendingAutoCount > 0
-        ? `${pendingAutoCount} suggested from chat`
-        : null,
-    ]
-      .filter(Boolean)
-      .join(', ') || ''
-  const agendaReady = Boolean(api && apiStatus?.ready)
-  const canInvent = Boolean(apiStatus?.bound)
 
   function clickMapAction(action: string): HTMLButtonElement | null {
     const button =
@@ -165,8 +139,6 @@ export function SpatialMapPane() {
       generation?: boolean
       clearError?: boolean
       fallback?: string
-      /** Agenda-local failures stay inside the panel, never global onboarding UI. */
-      silent?: boolean
     } = {},
   ): Promise<SpindleMapHostResult | null> {
     const host = api
@@ -187,25 +159,14 @@ export function SpatialMapPane() {
     try {
       const result = await host.command(command)
       if (!result?.ok) {
-        if (!options.silent) {
-          timeoutErrorActiveRef.current = false
-          setStartError(errorCopy(result?.message ?? '', fallback))
-        }
-      } else if (!options.silent && timeoutErrorActiveRef.current) {
+        timeoutErrorActiveRef.current = false
+        setStartError(errorCopy(result?.message ?? '', fallback))
+      } else if (timeoutErrorActiveRef.current) {
         timeoutErrorActiveRef.current = false
         setStartError(null)
       }
       return result ?? null
     } catch (error) {
-      if (options.silent) {
-        return {
-          ok: false,
-          message:
-            error instanceof Error && error.message.trim()
-              ? error.message.trim()
-              : fallback,
-        }
-      }
       timeoutErrorActiveRef.current = false
       setStartError(
         error instanceof Error && error.message.trim() ? error.message.trim() : fallback,
@@ -256,7 +217,6 @@ export function SpatialMapPane() {
   }
 
   function closeMap() {
-    setView('map')
     setMoreOpen(false)
     setSpatialMapOpen(false)
     requestAnimationFrame(() => {
@@ -306,49 +266,6 @@ export function SpatialMapPane() {
     // The extension opens the palette and moves focus into its search field;
     // do not pull focus back to this menu button here.
     void api?.command({ type: 'open_quick_jump' })
-  }
-
-  function switchPaneView(next: 'map' | 'agenda') {
-    setMoreOpen(false)
-    setView(next)
-  }
-
-  function onTabKey(event: KeyboardEvent) {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') {
-      return
-    }
-    event.preventDefault()
-    let next: 'map' | 'agenda'
-    if (event.key === 'Home') next = 'map'
-    else if (event.key === 'End') next = 'agenda'
-    else next = view === 'map' ? 'agenda' : 'map'
-    switchPaneView(next)
-    requestAnimationFrame(() => {
-      document
-        .querySelector<HTMLButtonElement>(
-          `#spatial-map-tab-${next === 'map' ? 'map' : 'agenda'}`,
-        )
-        ?.focus()
-    })
-  }
-
-  function focusAgendaLocation(locationId: string, label?: string) {
-    switchPaneView('map')
-    const host = api
-    if (!host) return
-    void host
-      .command({ type: 'focus_location', locationId })
-      .then((result) => {
-        if (!result?.ok) {
-          toast('error', result?.message ?? 'That place could not be focused on the map.')
-        } else if (label) {
-          toast('info', `Focused ${label} on the map.`)
-        }
-      })
-      .catch(() => {
-        toast('error', 'That place could not be focused on the map.')
-      })
-    requestAnimationFrame(() => mapTitleRef.current?.focus({ preventScroll: true }))
   }
 
   // The extension starts before a chat is open on the landing page and may
@@ -635,7 +552,7 @@ export function SpatialMapPane() {
   // the extension it handles the key itself; anywhere else in the host pane we
   // forward it through the typed bridge, so no DOM scraping is needed.
   useEffect(() => {
-    if (!mapVisible || !api || !mapRoot || view !== 'map') return
+    if (!mapVisible || !api || !mapRoot) return
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.shiftKey) return
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
@@ -648,7 +565,7 @@ export function SpatialMapPane() {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [mapVisible, api, mapRoot, view])
+  }, [mapVisible, api, mapRoot])
 
   // On overlay widths the map replaces the chat view entirely, so the chat and
   // library must not remain keyboard- or screen-reader-reachable behind it.
@@ -704,7 +621,7 @@ export function SpatialMapPane() {
   const syncButton = root.querySelector<HTMLButtonElement>('[data-action="syncNow"]')
   const demoButton = root.querySelector<HTMLButtonElement>('[data-action="demo"]')
   const mapLabel = title || 'this chat'
-  const onboardingVisible = view === 'map' && showOnboarding
+  const onboardingVisible = showOnboarding
 
   function onMoreKey(event: KeyboardEvent) {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
@@ -778,48 +695,6 @@ export function SpatialMapPane() {
           <span class="spatial-map-sub" title={title}>
             {title || 'Map for this chat'}
           </span>
-        </div>
-        <div
-          class="spatial-map-tabs"
-          role="tablist"
-          aria-label="Spatial Map view"
-          onKeyDown={onTabKey}
-        >
-          <button
-            type="button"
-            id="spatial-map-tab-map"
-            role="tab"
-            aria-selected={view === 'map'}
-            aria-controls="spatial-map-panel-map"
-            tabIndex={view === 'map' ? 0 : -1}
-            class={`spatial-map-tab${view === 'map' ? ' is-active' : ''}`}
-            onClick={() => switchPaneView('map')}
-          >
-            Map
-          </button>
-          <button
-            type="button"
-            id="spatial-map-tab-agenda"
-            role="tab"
-            aria-selected={view === 'agenda'}
-            aria-controls="spatial-map-panel-agenda"
-            tabIndex={view === 'agenda' ? 0 : -1}
-            class={`spatial-map-tab${view === 'agenda' ? ' is-active' : ''}`}
-            aria-label={agendaTabLabel ? `Agenda, ${agendaTabLabel}` : 'Agenda'}
-            onClick={() => switchPaneView('agenda')}
-          >
-            Agenda
-            {agendaBadge > 0 && (
-              <span class="spatial-map-tab-badge" aria-hidden="true">
-                {agendaBadge}
-              </span>
-            )}
-            {pendingAutoCount > 0 && (
-              <span class="spatial-map-tab-pending" aria-hidden="true">
-                {pendingAutoCount}
-              </span>
-            )}
-          </button>
         </div>
         <div class="spatial-map-head-actions">
           <div class="spatial-map-more" ref={moreRef}>
@@ -957,27 +832,8 @@ export function SpatialMapPane() {
         <div
           id="spatial-map-panel-map"
           ref={extensionRef}
-          role="tabpanel"
-          aria-labelledby="spatial-map-tab-map"
-          class={`spatial-map-extension${hideUnderlay ? ' is-underlay-hidden' : ''}${view === 'agenda' ? ' is-view-hidden' : ''}`}
+          class={`spatial-map-extension${hideUnderlay ? ' is-underlay-hidden' : ''}`}
         />
-        {view === 'agenda' && (
-          <div
-            id="spatial-map-panel-agenda"
-            class="spatial-map-agenda-host"
-            role="tabpanel"
-            aria-labelledby="spatial-map-tab-agenda"
-          >
-            <StoryAgendaView
-              agenda={agenda}
-              ready={agendaReady}
-              canInvent={canInvent}
-              work={apiStatus?.work ?? []}
-              runCommand={runMapCommand}
-              onFocusLocation={focusAgendaLocation}
-            />
-          </div>
-        )}
         {onboardingVisible && (
           <section class="spatial-map-onboarding" aria-label="Set up the map" aria-busy={starting || undefined}>
             {starting ? (

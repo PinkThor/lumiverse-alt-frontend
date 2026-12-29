@@ -12,7 +12,119 @@ import {
 import { useStore } from '../lib/store'
 import { Avatar } from './Avatar'
 import { relTime } from '../lib/format'
-import { IconBack, IconFlask, IconMenu } from './Icons'
+import { IconBack, IconEyeOff, IconFlask, IconMenu } from './Icons'
+
+const CARD_BLUR_KEY = 'lv.cardBlur'
+const HIDDEN_CHATS_KEY = 'lv.hiddenLandingChats'
+const HIDDEN_CHARACTERS_KEY = 'lv.hiddenLandingCharacters'
+
+function storedCardBlur(): boolean {
+  try {
+    return localStorage.getItem(CARD_BLUR_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+function storedHiddenIds(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function persistHiddenIds(key: string, ids: string[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(ids))
+  } catch {
+    /* ignore */
+  }
+}
+
+function HiddenCardsMenu(props: {
+  chats: Array<{ id: string; name: string }>
+  characters: Array<{ id: string; name: string }>
+  onRestoreChat: (id: string) => void
+  onRestoreCharacter: (id: string) => void
+  onRestoreAll: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDown = (event: MouseEvent) => {
+      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+        wrapperRef.current?.querySelector('button')?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  const count = props.chats.length + props.characters.length
+  return (
+    <div class="hidden-menu" ref={wrapperRef}>
+      <button
+        type="button"
+        class="landing-chip landing-chip-btn"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((previous) => !previous)}
+        title="Hidden cards"
+      >
+        Hidden{count > 0 ? ` (${count})` : ''}
+      </button>
+      {open && (
+        <div class="hidden-menu-pop" role="dialog" aria-label="Hidden landing cards">
+          {count === 0 && <p class="hidden-menu-empty">No hidden cards.</p>}
+          {props.chats.length > 0 && (
+            <>
+              <p class="hidden-menu-title">Chats</p>
+              {props.chats.map((chat) => (
+                <div class="hidden-menu-row" key={chat.id}>
+                  <span title={chat.name}>{chat.name}</span>
+                  <button type="button" class="btn small" onClick={() => props.onRestoreChat(chat.id)}>
+                    Show
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+          {props.characters.length > 0 && (
+            <>
+              <p class="hidden-menu-title">Characters</p>
+              {props.characters.map((character) => (
+                <div class="hidden-menu-row" key={character.id}>
+                  <span title={character.name}>{character.name}</span>
+                  <button type="button" class="btn small" onClick={() => props.onRestoreCharacter(character.id)}>
+                    Show
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+          {count > 0 && (
+            <button type="button" class="btn small" onClick={props.onRestoreAll}>
+              Show all
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function TemporaryChatMenu() {
   const [open, setOpen] = useState(false)
@@ -88,8 +200,85 @@ function HomeLanding() {
   const recentGrouped = useStore(appStore, (s) => s.recentGrouped)
   const characters = useStore(appStore, (s) => s.characters)
   const user = useStore(appStore, (s) => s.user)
+  const [cardBlur, setCardBlur] = useState(storedCardBlur)
+  const [hiddenChats, setHiddenChats] = useState<string[]>(() => storedHiddenIds(HIDDEN_CHATS_KEY))
+  const [hiddenCharacters, setHiddenCharacters] = useState<string[]>(() => storedHiddenIds(HIDDEN_CHARACTERS_KEY))
+
+  function toggleCardBlur() {
+    setCardBlur((previous) => {
+      const next = !previous
+      try {
+        localStorage.setItem(CARD_BLUR_KEY, next ? 'on' : 'off')
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
+
+  function hideChat(id: string) {
+    setHiddenChats((previous) => {
+      if (previous.includes(id)) return previous
+      const next = [...previous, id]
+      persistHiddenIds(HIDDEN_CHATS_KEY, next)
+      return next
+    })
+  }
+
+  function hideCharacter(id: string) {
+    setHiddenCharacters((previous) => {
+      if (previous.includes(id)) return previous
+      const next = [...previous, id]
+      persistHiddenIds(HIDDEN_CHARACTERS_KEY, next)
+      return next
+    })
+  }
+
+  function restoreChat(id: string) {
+    setHiddenChats((previous) => {
+      const next = previous.filter((item) => item !== id)
+      persistHiddenIds(HIDDEN_CHATS_KEY, next)
+      return next
+    })
+  }
+
+  function restoreCharacter(id: string) {
+    setHiddenCharacters((previous) => {
+      const next = previous.filter((item) => item !== id)
+      persistHiddenIds(HIDDEN_CHARACTERS_KEY, next)
+      return next
+    })
+  }
+
+  function restoreAll() {
+    setHiddenChats([])
+    setHiddenCharacters([])
+    persistHiddenIds(HIDDEN_CHATS_KEY, [])
+    persistHiddenIds(HIDDEN_CHARACTERS_KEY, [])
+  }
+
+  const visibleRecent = recentGrouped
+    .filter((item) => !hiddenChats.includes(item.latest_chat_id))
+    .slice(0, 6)
+  const visibleCharacters = characters
+    .filter((character) => !hiddenCharacters.includes(character.id))
+    .slice(0, 12)
+  const hiddenChatRows = hiddenChats.map((id) => {
+    const item = recentGrouped.find((entry) => entry.latest_chat_id === id)
+    const name = item
+      ? item.is_group
+        ? item.group_name || item.latest_chat_name || item.character_name || 'Group chat'
+        : item.character_name
+      : 'Hidden chat'
+    return { id, name }
+  })
+  const hiddenCharacterRows = hiddenCharacters.map((id) => ({
+    id,
+    name: characters.find((character) => character.id === id)?.name ?? 'Hidden character',
+  }))
+
   return (
-    <div class="landing">
+    <div class="landing" data-card-blur={cardBlur ? 'on' : 'off'}>
       <div class="landing-inner">
         <header class="landing-head">
           <button
@@ -120,6 +309,22 @@ function HomeLanding() {
           </div>
           <div class="landing-head-actions">
             <TemporaryChatMenu />
+            <button
+              type="button"
+              class="landing-chip landing-chip-btn"
+              aria-pressed={cardBlur}
+              onClick={toggleCardBlur}
+              title="Toggle card background blur"
+            >
+              Card blur: {cardBlur ? 'On' : 'Off'}
+            </button>
+            <HiddenCardsMenu
+              chats={hiddenChatRows}
+              characters={hiddenCharacterRows}
+              onRestoreChat={restoreChat}
+              onRestoreCharacter={restoreCharacter}
+              onRestoreAll={restoreAll}
+            />
             <span class="landing-chip">Efficiency renderer</span>
             {user?.name && <span class="landing-chip landing-chip-user">{user.name}</span>}
           </div>
@@ -128,45 +333,55 @@ function HomeLanding() {
 
         <section class="landing-section">
           <h2>Continue</h2>
-          {recentGrouped.length === 0 && (
+          {visibleRecent.length === 0 && (
             <div class="landing-empty">
               <p class="landing-empty-title">No recent chats</p>
               <p class="landing-empty-sub">Start a conversation with a character to begin</p>
             </div>
           )}
             <div class="recent-grid art-grid">
-              {recentGrouped.slice(0, 6).map((item) => {
+              {visibleRecent.map((item) => {
                 const art = artUrl(item)
                 const name = item.is_group
                   ? item.group_name || item.latest_chat_name || item.character_name || 'Group chat'
                   : item.character_name
                 return (
-                  <button
-                    key={item.latest_chat_id}
-                    class="art-card"
-                    style={{ '--art-accent': 'var(--accent)' }}
-                    onClick={() => void openChat(item.latest_chat_id).catch(() => undefined)}
-                  >
-                    {art ? (
-                      <span class="art-card-bg" style={{ backgroundImage: `url("${art}")` }} aria-hidden="true" />
-                    ) : (
-                      <span class="art-card-letter" aria-hidden="true">
-                        {name.slice(0, 1).toUpperCase()}
+                  <div class="art-card-wrap" key={item.latest_chat_id}>
+                    <button
+                      class="art-card"
+                      style={{ '--art-accent': 'var(--accent)' }}
+                      onClick={() => void openChat(item.latest_chat_id).catch(() => undefined)}
+                    >
+                      {art ? (
+                        <span class="art-card-bg" style={{ backgroundImage: `url("${art}")` }} aria-hidden="true" />
+                      ) : (
+                        <span class="art-card-letter" aria-hidden="true">
+                          {name.slice(0, 1).toUpperCase()}
+                        </span>
+                      )}
+                      <span class="art-card-scrim" aria-hidden="true" />
+                      <span class="art-card-body">
+                        <span class="art-card-name" title={name}>{name}</span>
+                        <span class="art-card-meta">
+                          <span>{relTime(item.updated_at)}</span>
+                          {item.chat_count > 1 && (
+                            <span class="art-card-count" title={`${item.chat_count} chats`}>
+                              {item.chat_count}
+                            </span>
+                          )}
+                        </span>
                       </span>
-                    )}
-                    <span class="art-card-scrim" aria-hidden="true" />
-                    <span class="art-card-body">
-                      <span class="art-card-name" title={name}>{name}</span>
-                      <span class="art-card-meta">
-                        <span>{relTime(item.updated_at)}</span>
-                        {item.chat_count > 1 && (
-                          <span class="art-card-count" title={`${item.chat_count} chats`}>
-                            {item.chat_count}
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                  </button>
+                    </button>
+                    <button
+                      type="button"
+                      class="art-card-hide"
+                      title="Hide from landing"
+                      aria-label={`Hide ${name} from landing`}
+                      onClick={() => hideChat(item.latest_chat_id)}
+                    >
+                      <IconEyeOff size={14} />
+                    </button>
+                  </div>
                 )
               })}
             </div>
@@ -175,34 +390,44 @@ function HomeLanding() {
         <section class="landing-section">
           <h2>Characters</h2>
           <div class="character-grid">
-            {characters.slice(0, 12).map((character) => {
+            {visibleCharacters.map((character) => {
               const art = character.image_id
                 ? `/api/v1/images/${encodeURIComponent(character.image_id)}?size=lg`
                 : null
               return (
-                <button
-                  key={character.id}
-                  class="character-card art-card character-tile"
-                  onClick={() => {
-                    appStore.set({ sidebarTab: 'characters' })
-                    selectCharacter(character.id)
-                  }}
-                >
-                  {art ? (
-                    <span class="art-card-bg" style={{ backgroundImage: `url("${art}")` }} aria-hidden="true" />
-                  ) : (
-                    <span class="art-card-letter" aria-hidden="true">
-                      {character.name.slice(0, 1).toUpperCase()}
+                <div class="art-card-wrap" key={character.id}>
+                  <button
+                    class="character-card art-card character-tile"
+                    onClick={() => {
+                      appStore.set({ sidebarTab: 'characters' })
+                      selectCharacter(character.id)
+                    }}
+                  >
+                    {art ? (
+                      <span class="art-card-bg" style={{ backgroundImage: `url("${art}")` }} aria-hidden="true" />
+                    ) : (
+                      <span class="art-card-letter" aria-hidden="true">
+                        {character.name.slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                    <span class="art-card-scrim" aria-hidden="true" />
+                    <span class="art-card-body">
+                      <span class="art-card-name" title={character.name}>{character.name}</span>
+                      <span class="character-card-desc" title={character.preview_description?.slice(0, 200) || ''}>
+                        {character.preview_description?.slice(0, 70) || ' '}
+                      </span>
                     </span>
-                  )}
-                  <span class="art-card-scrim" aria-hidden="true" />
-                  <span class="art-card-body">
-                    <span class="art-card-name" title={character.name}>{character.name}</span>
-                    <span class="character-card-desc" title={character.preview_description?.slice(0, 200) || ''}>
-                      {character.preview_description?.slice(0, 70) || ' '}
-                    </span>
-                  </span>
-                </button>
+                  </button>
+                  <button
+                    type="button"
+                    class="art-card-hide"
+                    title="Hide from landing"
+                    aria-label={`Hide ${character.name} from landing`}
+                    onClick={() => hideCharacter(character.id)}
+                  >
+                    <IconEyeOff size={14} />
+                  </button>
+                </div>
               )
             })}
           </div>
