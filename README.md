@@ -12,7 +12,7 @@ A lightweight, from-scratch alternative frontend for the [Lumiverse](https://git
 - **Reasoning and metadata.** Persisted reasoning with duration, token counts, model/provider/preset/first-token/speed tooltip, and live streaming hand-off.
 - **Spatial Map workspace.** A native, resizable chat-header pane that hosts the [Spatial Map extension](https://github.com/PinkThor/spindle-map), including one-click world generation, Play/Build mirroring, follow modes, quick jump, and settings.
 - **Spindle extension host.** Loads extension frontends, bridges host state, events, settings, permissions, UI registries, message tag interceptors, DOM decorators, and composer actions.
-- **Native Prism renderer.** Optional host-side dialogue coloring that reproduces the Prism extension's deterministic render plan without loading the extension frontend.
+- **Native Prism renderer.** Optional host-side dialogue coloring that reproduces the [Prism extension](https://github.com/kittyafterdark/Prism)'s deterministic render plan without loading the extension frontend.
 - **Extension effects policy.** Lean mode strips heavy extension CSS and reports reduced motion; Full mode allows effects with a readable scene-light cap.
 - **Accessibility and responsive layout.** Focus-trapped Settings dialog, inert background layers, keyboard scrolling, reduced-motion support, and layouts verified from 320 px to 1440 px.
 
@@ -97,8 +97,9 @@ Extension frontends served by `/api/v1/spindle/:uuid/frontend` are self-containe
 
 ## Known limitations
 
-- **Canvas extension is excluded.** Its drawer reorganisation relies on the original React tree. The useful parts (persisted rail tab order/visibility, resizable drawer, main-column reflow) are implemented natively.
-- **World-book and card editors, TTS, and audio attachments are not implemented.**
+- **[Canvas extension](https://github.com/j-dandelion/Lumiverse-Canvas) is excluded.** Its drawer reorganisation relies on the original React tree. The useful parts (persisted rail tab order/visibility, resizable drawer, main-column reflow) are implemented natively.
+- **World-book and card editors are not implemented.** Card and lorebook editing lives in [Proofsheet](https://github.com/PinkThor/proofsheet), the Blood-based card/lorebook editor, so the alt frontend only reads cards.
+- **TTS and audio attachments are not implemented.** These are backend features the alt frontend does not surface.
 - **Display-target regexes** that use macros, actions, buttons, trim lists, or prompt-activation rules still need the backend display pipeline and are not applied by the local pass.
 - **[Spatial Map](https://github.com/PinkThor/spindle-map)** is hosted in a native pane, but the map canvas, hit testing, toolbar commands, and settings fields still belong to the extension.
 - **Not implemented:** drag/drop upload, attachment drafts surviving reload, multi-mention queue/round loop, group settings (card mode, talkiness, order), `sendIfEmpty` automation, prompt-breakdown raw dry-run copy, mobile PWA, and full keyboard shortcuts beyond the documented set.
