@@ -10,7 +10,7 @@ A lightweight, from-scratch alternative frontend for the [Lumiverse](https://git
 - **Composer and pickers.** Image attachments, persona/connection/preset pickers, persisted prompt-behavior editor, prompt breakdown with token summary and entry inspector, and temporary chats.
 - **Group chats.** Ordered members, per-speaker avatars, force-generate as a member, mute/unmute, and add/remove members.
 - **Reasoning and metadata.** Persisted reasoning with duration, token counts, model/provider/preset/first-token/speed tooltip, and live streaming hand-off.
-- **Spatial Map workspace.** A native, resizable chat-header pane that hosts the Spatial Map extension, including one-click world generation, Play/Build mirroring, follow modes, quick jump, and settings.
+- **Spatial Map workspace.** A native, resizable chat-header pane that hosts the [Spatial Map extension](https://github.com/PinkThor/spindle-map), including one-click world generation, Play/Build mirroring, follow modes, quick jump, and settings.
 - **Spindle extension host.** Loads extension frontends, bridges host state, events, settings, permissions, UI registries, message tag interceptors, DOM decorators, and composer actions.
 - **Native Prism renderer.** Optional host-side dialogue coloring that reproduces the Prism extension's deterministic render plan without loading the extension frontend.
 - **Extension effects policy.** Lean mode strips heavy extension CSS and reports reduced motion; Full mode allows effects with a readable scene-light cap.
@@ -100,7 +100,7 @@ Extension frontends served by `/api/v1/spindle/:uuid/frontend` are self-containe
 - **Canvas extension is excluded.** Its drawer reorganisation relies on the original React tree. The useful parts (persisted rail tab order/visibility, resizable drawer, main-column reflow) are implemented natively.
 - **World-book and card editors, TTS, and audio attachments are not implemented.**
 - **Display-target regexes** that use macros, actions, buttons, trim lists, or prompt-activation rules still need the backend display pipeline and are not applied by the local pass.
-- **Spatial Map** is hosted in a native pane, but the map canvas, hit testing, toolbar commands, and settings fields still belong to the extension.
+- **[Spatial Map](https://github.com/PinkThor/spindle-map)** is hosted in a native pane, but the map canvas, hit testing, toolbar commands, and settings fields still belong to the extension.
 - **Not implemented:** drag/drop upload, attachment drafts surviving reload, multi-mention queue/round loop, group settings (card mode, talkiness, order), `sendIfEmpty` automation, prompt-breakdown raw dry-run copy, mobile PWA, and full keyboard shortcuts beyond the documented set.
 
 ## License
